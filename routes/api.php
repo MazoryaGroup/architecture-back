@@ -322,5 +322,11 @@ Route::prefix('v1/client/projects/{project}/ai')
             'show',
         ])->whereNumber('project')
             ->whereNumber('job');
+        Route::post('/jobs/{job}/image', [
+            ClientAiDesignController::class,
+            'generateImage',
+        ])->whereNumber('project')
+            ->whereNumber('job')
+            ->middleware('throttle:3,1');
 
     });

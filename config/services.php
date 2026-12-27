@@ -52,6 +52,20 @@ return [
             'OPENAI_MAX_OUTPUT_TOKENS',
             8000
         ),
+        'image_model' => env(
+            'OPENAI_IMAGE_MODEL',
+            'gpt-image-2.6-sunburst'
+        ),
+
+        'image_quality' => env(
+            'OPENAI_IMAGE_QUALITY',
+            'medium'
+        ),
+
+        'image_size' => env(
+            'OPENAI_IMAGE_SIZE',
+            '1536x1024'
+        ),
     ],
 
 ];

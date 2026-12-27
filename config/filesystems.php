@@ -51,6 +51,12 @@ return [
             'visibility' => 'public',
             'throw' => false,
         ],
+        'ai_designs' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/ai-designs'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
 
         'project_files' => [
             'driver' => 'local',

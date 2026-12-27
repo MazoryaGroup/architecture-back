@@ -171,4 +171,36 @@ class ClientAiDesignController extends Controller
                 : null,
         ];
     }
+    public function generateImage(
+        Request $request,
+        int $project,
+        int $job
+    ): JsonResponse {
+
+        $validated = $request->validate([
+            'request_key' => ['required', 'uuid'],
+            'consent' => ['required', 'accepted'],
+        ]);
+
+        $designJob = $this->service->requestImage(
+            (int) $request->user('client')->id,
+            $project,
+            $job,
+            $validated['request_key'],
+            true
+        );
+
+        $statusCode = in_array(
+            $designJob->status,
+            ['queued', 'processing'],
+            true
+        ) ? 202 : 200;
+
+        return response()->json([
+            'is_status' => true,
+            'statusCode' => $statusCode,
+            'message' => 'Image generation request received.',
+            'data' => $this->serializeJob($designJob),
+        ], $statusCode);
+    }
 }
