@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\ClientQuestionnaireController;
 use App\Http\Controllers\Api\ClientProjectFileController;
 use App\Http\Controllers\Api\ClientNotificationController;
 use App\Http\Controllers\Api\ClientDashboardController;
+use App\Http\Controllers\Api\ClientAiDesignController;
 
 
 Route::prefix('v1/auth')->group(function () {
@@ -296,3 +297,30 @@ Route::get(
     'auth:client',
     EnsureClientIsActive::class,
 ]);
+
+
+Route::prefix('v1/client/projects/{project}/ai')
+    ->middleware([
+        'auth:client',
+        EnsureClientIsActive::class,
+    ])
+    ->group(function () {
+
+        Route::post('/analysis', [
+            ClientAiDesignController::class,
+            'analyze',
+        ])->whereNumber('project')
+            ->middleware('throttle:3,1');
+
+        Route::get('/jobs', [
+            ClientAiDesignController::class,
+            'index',
+        ])->whereNumber('project');
+
+        Route::get('/jobs/{job}', [
+            ClientAiDesignController::class,
+            'show',
+        ])->whereNumber('project')
+            ->whereNumber('job');
+
+    });

@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\ClientQuestionnaires;
 
-use App\Filament\Resources\ClientQuestionnaire;
+use App\Models\ClientQuestionnaire;
 use App\Models\User;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\RepeatableEntry;

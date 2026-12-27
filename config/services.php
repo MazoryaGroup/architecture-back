@@ -42,5 +42,16 @@ return [
     'zarinpal' => [
         'merchant_id' => env('ZARINPAL_MERCHANT_ID'),
     ],
+    'openai' => [
+        'api_key' => env('OPENAI_API_KEY'),
+        'analysis_model' => env(
+            'OPENAI_ANALYSIS_MODEL',
+            'gpt-6.2-sol'
+        ),
+        'max_output_tokens' => (int) env(
+            'OPENAI_MAX_OUTPUT_TOKENS',
+            8000
+        ),
+    ],
 
 ];

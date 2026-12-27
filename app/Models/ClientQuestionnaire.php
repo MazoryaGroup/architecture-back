@@ -50,4 +50,8 @@ class ClientQuestionnaire extends Model
     {
         return $this->status === 'submitted';
     }
+    public function aiDesignJobs(): HasMany
+    {
+        return $this->hasMany(AiDesignJob::class);
+    }
 }

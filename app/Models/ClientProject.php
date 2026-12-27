@@ -82,4 +82,8 @@ class ClientProject extends Model
     {
         return $this->hasMany(ClientProjectFile::class);
     }
+    public function aiDesignJobs(): HasMany
+    {
+        return $this->hasMany(AiDesignJob::class);
+    }
 }

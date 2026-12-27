@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Filament\Resources\ClientQuestionnaire;
+use App\Models\ClientQuestionnaire;
 use App\Http\Controllers\Controller;
 use App\Models\Questionnaire;
 use Illuminate\Http\JsonResponse;
