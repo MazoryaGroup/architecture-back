@@ -67,5 +67,25 @@ return [
             '1536x1024'
         ),
     ],
+    'skybox' => [
+
+        'api_key' => env('SKYBOX_API_KEY'),
+
+        'model_version' => (int) env(
+            'SKYBOX_MODEL_VERSION',
+            4
+        ),
+
+        'style_id' => (int) env(
+            'SKYBOX_STYLE_ID',
+            0
+        ),
+
+        'variant_id' => (int) env(
+            'SKYBOX_VARIANT_ID',
+            1
+        ),
+
+    ],
 
 ];

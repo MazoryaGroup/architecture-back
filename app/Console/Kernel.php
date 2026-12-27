@@ -21,6 +21,10 @@ class Kernel extends ConsoleKernel
 
         // دستور یادآوری که قبلاً نوشتیم
         $schedule->command('app:send-daily-reminders')->dailyAt('22:00');
+
+        $schedule->command('ai:poll-skybox')
+            ->everyMinute()
+            ->withoutOverlapping(2);
     }
 
     /**
