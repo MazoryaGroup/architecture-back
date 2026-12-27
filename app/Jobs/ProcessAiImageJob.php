@@ -1,0 +1,166 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\AiDesignJob;
+use App\Services\AI\AiDesignStorage;
+use App\Services\AI\Providers\OpenAIImageProvider;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+use Throwable;
+
+class ProcessAiImageJob implements ShouldQueue
+{
+    use Dispatchable;
+    use InteractsWithQueue;
+    use Queueable;
+    use SerializesModels;
+
+    public int $tries = 1;
+
+    public int $timeout = 150;
+
+    public bool $failOnTimeout = true;
+
+    public function __construct(
+        public int $designJobId
+    ) {
+        $this->onQueue('ai-design');
+    }
+
+    public function handle(
+        OpenAIImageProvider $provider,
+        AiDesignStorage $storage
+    ): void {
+
+        if ($this->designJobId < 1) {
+            return;
+        }
+
+        // جلوگیری از پردازش هم‌زمان یک Job
+        $claimed = AiDesignJob::query()
+            ->whereKey($this->designJobId)
+            ->where('type', 'image')
+            ->where('provider', 'openai')
+            ->where('status', 'queued')
+            ->update([
+                'status' => 'processing',
+                'started_at' => now(),
+                'attempts' => DB::raw('attempts + 1'),
+                'error_code' => null,
+                'error_message' => null,
+            ]);
+
+        if (!$claimed) {
+            return;
+        }
+
+        try {
+
+            $job = AiDesignJob::findOrFail(
+                $this->designJobId
+            );
+
+            // بررسی تحلیل اولیه پروژه
+            $analysis = AiDesignJob::query()
+                ->whereKey($job->parent_job_id)
+                ->where('client_project_id', $job->client_project_id)
+                ->where(
+                    'client_questionnaire_id',
+                    $job->client_questionnaire_id
+                )
+                ->where('type', 'analysis')
+                ->where('status', 'completed')
+                ->first();
+
+            if (!$analysis) {
+                throw new RuntimeException(
+                    'Completed analysis is required.'
+                );
+            }
+
+            // بررسی رضایت مشتری برای تولید تصویر
+            $consent = $job->input_snapshot['provider_consent'] ?? [];
+
+            if (
+                ($consent['provider'] ?? null) !== 'openai'
+                || ($consent['scope'] ?? null) !== 'image_generation'
+                || empty($consent['accepted_at'])
+            ) {
+                throw new RuntimeException(
+                    'Image generation consent is required.'
+                );
+            }
+
+            if (blank($job->prompt)) {
+                throw new RuntimeException(
+                    'Image prompt is missing.'
+                );
+            }
+
+            // تولید تصویر
+            $image = $provider->generate(
+                $job->prompt,
+                $job->negative_prompt
+            );
+
+            // ذخیره تصویر و تکمیل Job
+            $storage->complete(
+                $job->id,
+                $image
+            );
+
+        } catch (Throwable $exception) {
+
+            $code = 'image_generation_failed';
+            $message = 'Image generation or storage failed.';
+
+            if (preg_match(
+                '/^OpenAI image error: HTTP ([0-9]{3}) - ([a-zA-Z0-9_.-]{1,100})$/',
+                $exception->getMessage(),
+                $matches
+            )) {
+                $code = 'openai_http_' . $matches[1];
+                $message = $matches[0];
+            }
+
+            $this->markFailed($code, $message);
+
+            throw new RuntimeException($message);
+        }
+    }
+
+    public function failed(?Throwable $exception): void
+    {
+        $this->markFailed(
+            'image_queue_failed',
+            'Image processing job failed or timed out.'
+        );
+    }
+
+    private function markFailed(
+        string $code,
+        string $message
+    ): void {
+
+        AiDesignJob::query()
+            ->whereKey($this->designJobId)
+            ->where('type', 'image')
+            ->where('provider', 'openai')
+            ->whereIn('status', [
+                'queued',
+                'processing',
+            ])
+            ->update([
+                'status' => 'failed',
+                'error_code' => $code,
+                'error_message' => $message,
+                'completed_at' => now(),
+            ]);
+    }
+}
