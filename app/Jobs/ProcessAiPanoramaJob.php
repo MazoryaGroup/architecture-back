@@ -102,6 +102,32 @@ class ProcessAiPanoramaJob implements ShouldQueue
                     'Panorama prompt is missing.'
                 );
             }
+            $settings = $job->input_snapshot['skybox_settings'] ?? [];
+
+            $mode = $job->input_snapshot['mode'] ?? 'text';
+
+            $currentVersion = (int) config(
+                'services.skybox.model_version', 4
+            );
+
+            $currentStyleId = (int) config(
+                'services.skybox.style_id'
+            );
+
+            $currentVariantId =
+                $mode === 'text' && $currentVersion === 4
+                    ? (int) config('services.skybox.variant_id', 1)
+                    : null;
+
+            if (
+                (int) ($settings['model_version'] ?? 0) !== $currentVersion
+                || (int) ($settings['style_id'] ?? 0) !== $currentStyleId
+                || ($settings['variant_id'] ?? null) !== $currentVariantId
+            ) {
+                throw new RuntimeException(
+                    'Skybox configuration has changed since job creation.'
+                );
+            }
 
             // ارسال درخواست به Skybox
             $referenceBytes = $this->loadReferenceImage($job);

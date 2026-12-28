@@ -9,6 +9,9 @@ use App\Services\AI\AiDesignService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use App\Services\AI\AiDesignMediaService;
+use App\Services\AI\AiDesignQuotaService;
 
 class ClientAiDesignController extends Controller
 {
@@ -92,22 +95,50 @@ class ClientAiDesignController extends Controller
         );
 
         $designJob = AiDesignJob::query()
-            ->where(
-                'client_project_id',
-                $clientProject->id
-            )
+            ->where('client_project_id', $clientProject->id)
             ->with('results')
             ->findOrFail($job);
 
         $data = $this->serializeJob($designJob);
 
         $data['results'] = $designJob->status === 'completed'
-            ? $designJob->results->map(function ($result) {
+
+            ? $designJob->results->map(function ($result) use (
+                $clientProject,
+                $designJob
+            ) {
+
+                $hasFile = in_array(
+                        $result->type,
+                        ['image', 'panorama'],
+                        true
+                    )
+                    && $result->disk === 'ai_designs'
+                    && filled($result->file_path);
 
                 return [
+
                     'id' => $result->id,
+
                     'type' => $result->type,
+
                     'title' => $result->title,
+
+                    'width' => $result->width,
+
+                    'height' => $result->height,
+
+                    'size_bytes' => $result->size_bytes,
+
+                    'mime_type' => $result->mime_type,
+
+                    'file_url' => $hasFile
+                        ? route('client.ai.results.file', [
+                            'project' => $clientProject->id,
+                            'job' => $designJob->id,
+                            'result' => $result->id,
+                        ], false)
+                        : null,
 
                     'data' => $result->type === 'analysis'
                         ? Arr::only($result->result_data ?? [], [
@@ -130,6 +161,7 @@ class ClientAiDesignController extends Controller
                 ];
 
             })->values()
+
             : [];
 
         return response()->json([
@@ -202,5 +234,115 @@ class ClientAiDesignController extends Controller
             'message' => 'Image generation request received.',
             'data' => $this->serializeJob($designJob),
         ], $statusCode);
+    }
+    public function generatePanorama(
+        Request $request,
+        int $project,
+        int $job
+    ): JsonResponse {
+
+        $validated = $request->validate([
+
+            'request_key' => ['required', 'uuid'],
+
+            'consent' => ['required', 'accepted'],
+
+            'mode' => [
+                'required',
+                'in:text,image_to_pano',
+            ],
+
+            'reference_image_result_id' => [
+                'nullable',
+                'required_if:mode,image_to_pano',
+                'prohibited_unless:mode,image_to_pano',
+                'integer',
+                'min:1',
+            ],
+
+            'share_reference_image' => [
+                'nullable',
+                'required_if:mode,image_to_pano',
+                'boolean',
+            ],
+        ]);
+
+        $designJob = $this->service->requestPanorama(
+            (int) $request->user('client')->id,
+            $project,
+            $job,
+            $validated['request_key'],
+            true,
+            $validated['mode'],
+            isset($validated['reference_image_result_id'])
+                ? (int) $validated['reference_image_result_id']
+                : null,
+            (bool) ($validated['share_reference_image'] ?? false)
+        );
+
+        $statusCode = in_array(
+            $designJob->status,
+            ['queued', 'processing'],
+            true
+        ) ? 202 : 200;
+
+        return response()->json([
+            'is_status' => true,
+            'statusCode' => $statusCode,
+            'message' => 'Panorama generation request received.',
+            'data' => $this->serializeJob($designJob),
+        ], $statusCode);
+    }
+    public function downloadResult(
+        Request $request,
+        int $project,
+        int $job,
+        int $result
+    ): StreamedResponse {
+
+        // بررسی مالکیت پروژه
+        $clientProject = $this->findProject(
+            $request,
+            $project
+        );
+
+        // بررسی تعلق Job به پروژه
+        $designJob = AiDesignJob::query()
+            ->where(
+                'client_project_id',
+                $clientProject->id
+            )
+            ->where('status', 'completed')
+            ->whereIn('type', ['image', 'panorama'])
+            ->findOrFail($job);
+
+        // بررسی تعلق فایل به همان Job
+        $designResult = $designJob->results()
+            ->where('type', $designJob->type)
+            ->findOrFail($result);
+
+        return app(AiDesignMediaService::class)
+            ->response($designResult);
+    }
+    public function quota(
+        Request $request,
+        AiDesignQuotaService $quota
+    ): JsonResponse {
+
+        $client = $request->user('client');
+
+        abort_unless($client, 401);
+
+        return response()->json([
+
+            'is_status' => true,
+
+            'statusCode' => 200,
+
+            'data' => $quota->summary(
+                (int) $client->id
+            ),
+
+        ]);
     }
 }

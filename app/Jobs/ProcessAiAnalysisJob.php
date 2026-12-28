@@ -13,6 +13,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
+use App\Services\AI\AiDesignUsageService;
 
 class ProcessAiAnalysisJob implements ShouldQueue
 {
@@ -137,7 +138,14 @@ class ProcessAiAnalysisJob implements ShouldQueue
 
                     'model' => $response['model'],
 
-                    'usage_data' => $response['usage'],
+                    'usage_data' => app(AiDesignUsageService::class)
+                        ->completed(
+                            $job->type,
+                            $job->provider,
+                            is_array($response['usage'] ?? null)
+                                ? $response['usage']
+                                : null
+                        ),
 
                     'negative_prompt' =>
                         $response['result']['negative_prompt'],

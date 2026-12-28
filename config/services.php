@@ -85,6 +85,13 @@ return [
             'SKYBOX_VARIANT_ID',
             1
         ),
+        'prompt_max_chars' => (int) env(
+            'SKYBOX_PROMPT_MAX_CHARS', 600
+        ),
+
+        'negative_max_chars' => (int) env(
+            'SKYBOX_NEGATIVE_MAX_CHARS', 250
+        ),
 
     ],
 

@@ -328,5 +328,34 @@ Route::prefix('v1/client/projects/{project}/ai')
         ])->whereNumber('project')
             ->whereNumber('job')
             ->middleware('throttle:3,1');
+        Route::post('/jobs/{job}/panorama', [
+            ClientAiDesignController::class,
+            'generatePanorama',
+        ])->whereNumber('project')
+            ->whereNumber('job')
+            ->middleware('throttle:3,1');
+        Route::get('/jobs/{job}/results/{result}/file', [
+            ClientAiDesignController::class,
+            'downloadResult',
+        ])
+            ->whereNumber('project')
+            ->whereNumber('job')
+            ->whereNumber('result')
+            ->name('client.ai.results.file');
+
+
+    });
+
+Route::prefix('v1/client')
+    ->middleware([
+        'auth:client',
+        EnsureClientIsActive::class,
+    ])
+    ->group(function () {
+
+        Route::get('/ai/quota', [
+            ClientAiDesignController::class,
+            'quota',
+        ]);
 
     });

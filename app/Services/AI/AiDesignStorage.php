@@ -152,7 +152,14 @@ class AiDesignStorage
                     'provider_job_id' => $image['provider_job_id']
                         ?? $lockedJob->provider_job_id,
 
-                    'usage_data' => $image['usage'] ?? null,
+                    'usage_data' => app(AiDesignUsageService::class)
+                        ->completed(
+                            $lockedJob->type,
+                            $lockedJob->provider,
+                            is_array($image['usage'] ?? null)
+                                ? $image['usage']
+                                : null
+                        ),
 
                     'completed_at' => now(),
 
