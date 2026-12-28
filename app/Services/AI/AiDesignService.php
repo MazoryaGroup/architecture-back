@@ -15,12 +15,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use App\Services\Billing\AiCreditService;
 
 class AiDesignService
 {
     public function __construct(
         private QuestionnaireAnalyzer $analyzer,
-        private AiDesignQuotaService $quota
+        private AiDesignQuotaService $quota,
+        private AiCreditService $credits
     ) {}
 
     /*
@@ -161,6 +163,7 @@ class AiDesignService
                 'attempts' => 0,
             ]);
 
+            $this->credits->reserve($clientId, $job->id);
             Bus::dispatch(
                 (new ProcessAiAnalysisJob($job->id))
                     ->onConnection('database')
@@ -350,6 +353,7 @@ class AiDesignService
                 'attempts' => 0,
             ]);
 
+            $this->credits->reserve($clientId, $job->id);
             Bus::dispatch(
                 (new ProcessAiImageJob($job->id))
                     ->onConnection('database')
@@ -721,6 +725,7 @@ class AiDesignService
                 'attempts' => 0,
             ]);
 
+            $this->credits->reserve($clientId, $job->id);
             Bus::dispatch(
                 (new ProcessAiPanoramaJob($job->id))
                     ->onConnection('database')

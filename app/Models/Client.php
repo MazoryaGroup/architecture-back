@@ -86,4 +86,13 @@ class Client extends Authenticatable implements JWTSubject
     {
         return $this->hasMany(ClientNotification::class);
     }
+    public function subscriptions():
+    \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ClientSubscription::class);
+    }
+    public function subscriptionOrders(): HasMany
+    {
+        return $this->hasMany(SubscriptionOrder::class);
+    }
 }

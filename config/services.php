@@ -40,7 +40,30 @@ return [
         'template_id' => env('SMSIR_OTP_TEMPLATE_ID'),
     ],
     'zarinpal' => [
-        'merchant_id' => env('ZARINPAL_MERCHANT_ID'),
+
+        'mode' => env('ZARINPAL_MODE', 'sandbox'),
+
+        'live_enabled' => env('ZARINPAL_LIVE_ENABLED', false),
+
+        'sandbox_merchant_id' => env(
+            'ZARINPAL_SANDBOX_MERCHANT_ID'
+        ),
+
+        'live_merchant_id' => env(
+            'ZARINPAL_LIVE_MERCHANT_ID'
+        ),
+
+        'callback_url' => env(
+            'ZARINPAL_CALLBACK_URL'
+        ),
+        'frontend_return_url' => env(
+            'ZARINPAL_FRONTEND_RETURN_URL'
+        ),
+        'recovery_enabled' => env(
+            'ZARINPAL_RECOVERY_ENABLED',
+            false
+        ),
+
     ],
     'openai' => [
         'api_key' => env('OPENAI_API_KEY'),

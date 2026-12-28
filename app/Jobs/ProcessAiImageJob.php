@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\AiDesignJob;
+use App\Services\Billing\AiCreditService;
 use App\Services\AI\AiDesignStorage;
 use App\Services\AI\Providers\OpenAIImageProvider;
 use Illuminate\Bus\Queueable;
@@ -65,6 +66,16 @@ class ProcessAiImageJob implements ShouldQueue
             $job = AiDesignJob::findOrFail(
                 $this->designJobId
             );
+
+            if (!app(AiCreditService::class)->hasValidReservation($job)) {
+
+                $this->markFailed(
+                    'subscription_quota_missing',
+                    'A valid quota reservation is required.'
+                );
+
+                return;
+            }
 
             // بررسی تحلیل اولیه پروژه
             $analysis = AiDesignJob::query()
@@ -132,6 +143,9 @@ class ProcessAiImageJob implements ShouldQueue
             $this->markFailed($code, $message);
 
             throw new RuntimeException($message);
+        } finally {
+
+            app(AiCreditService::class)->settleSafely($this->designJobId);
         }
     }
 
@@ -141,6 +155,8 @@ class ProcessAiImageJob implements ShouldQueue
             'image_queue_failed',
             'Image processing job failed or timed out.'
         );
+
+        app(AiCreditService::class)->settleSafely($this->designJobId);
     }
 
     private function markFailed(

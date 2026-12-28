@@ -25,6 +25,32 @@ class Kernel extends ConsoleKernel
         $schedule->command('ai:poll-skybox')
             ->everyMinute()
             ->withoutOverlapping(2);
+        $schedule->command('subscriptions:expire')
+            ->everyMinute()
+            ->withoutOverlapping(10);
+
+        $schedule->command('ai:settle-quotas')
+            ->everyMinute()
+            ->withoutOverlapping(10);
+        /*
+|--------------------------------------------------------------------------
+| Recover Subscription Payments
+|--------------------------------------------------------------------------
+*/
+
+        $schedule->command(
+            'payments:reconcile --execute --limit=10'
+        )
+
+            ->everyFiveMinutes()
+
+            ->withoutOverlapping(30)
+
+            ->runInBackground()
+
+            ->when(fn () =>
+                config('services.zarinpal.recovery_enabled') === true
+            );
     }
 
     /**

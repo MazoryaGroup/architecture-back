@@ -8,6 +8,8 @@ use App\Models\Client;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Tymon\JWTAuth\Exceptions\JWTException;
+use App\Services\Billing\SubscriptionService;
+use Illuminate\Support\Facades\DB;
 
 class AuthController extends Controller
 {
@@ -27,17 +29,32 @@ class AuthController extends Controller
             'locale' => 'nullable|in:fa,en',
         ]);
 
-        $client = new Client([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'phone' => $data['phone'] ?? null,
-            'password' => $data['password'],
-            'locale' => $data['locale'] ?? 'fa',
-        ]);
+        $client = DB::transaction(function () use ($data) {
 
-        $client->is_active = true;
-        $client->last_login_at = now();
-        $client->save();
+            $client = new Client([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'phone' => $data['phone'] ?? null,
+                'password' => $data['password'],
+                'locale' => $data['locale'] ?? 'fa',
+            ]);
+
+            $client->is_active = true;
+            $client->last_login_at = now();
+
+            $client->save();
+
+            /*
+            |--------------------------------------------------------------------------
+            | Grant Free Trial Subscription
+            |--------------------------------------------------------------------------
+            */
+
+            app(SubscriptionService::class)
+                ->grantTrial($client->id);
+
+            return $client;
+        });
 
         $token = auth('client')->login($client);
 

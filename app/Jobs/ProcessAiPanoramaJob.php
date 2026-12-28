@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\AiDesignJob;
+use App\Services\Billing\AiCreditService;
 use App\Services\AI\Providers\SkyboxProvider;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -67,6 +68,16 @@ class ProcessAiPanoramaJob implements ShouldQueue
             $job = AiDesignJob::findOrFail(
                 $this->designJobId
             );
+
+            if (!app(AiCreditService::class)->hasValidReservation($job)) {
+
+                $this->markFailed(
+                    'subscription_quota_missing',
+                    'A valid quota reservation is required.'
+                );
+
+                return;
+            }
 
             $analysis = AiDesignJob::query()
                 ->whereKey($job->parent_job_id)
@@ -176,6 +187,9 @@ class ProcessAiPanoramaJob implements ShouldQueue
             throw new RuntimeException(
                 'Skybox panorama submission failed.'
             );
+        } finally {
+
+            app(AiCreditService::class)->settleSafely($this->designJobId);
         }
     }
 
@@ -185,6 +199,8 @@ class ProcessAiPanoramaJob implements ShouldQueue
             'skybox_queue_failed',
             'Skybox submission job failed or timed out.'
         );
+
+        app(AiCreditService::class)->settleSafely($this->designJobId);
     }
 
     private function markFailed(

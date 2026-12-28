@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\AiDesignJob;
+use App\Services\Billing\AiCreditService;
 use App\Services\AI\AiDesignStorage;
 use App\Services\AI\Providers\SkyboxProvider;
 use Illuminate\Bus\Queueable;
@@ -137,12 +138,17 @@ class PollAiPanoramaJob implements ShouldQueue, ShouldBeUnique
 
             // در اجرای بعدی دوباره وضعیت بررسی می‌شود
             $this->retryOrFail();
+        } finally {
+
+            app(AiCreditService::class)->settleSafely($this->designJobId);
         }
     }
 
     public function failed(?Throwable $exception): void
     {
         $this->retryOrFail();
+
+        app(AiCreditService::class)->settleSafely($this->designJobId);
     }
 
     private function findProcessingJob(): ?AiDesignJob

@@ -109,4 +109,11 @@ class AiDesignJob extends Model
     {
         return $this->status === 'processing';
     }
+    public function creditTransactions(): HasMany
+    {
+        return $this->hasMany(
+            AiCreditTransaction::class,
+            'ai_design_job_id'
+        );
+    }
 }

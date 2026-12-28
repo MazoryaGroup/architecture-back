@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\AiDesignJob;
+use App\Services\Billing\AiCreditService;
 use App\Services\AI\DesignPromptBuilder;
 use App\Services\AI\Providers\OpenAIProvider;
 use Illuminate\Bus\Queueable;
@@ -74,6 +75,16 @@ class ProcessAiAnalysisJob implements ShouldQueue
             $job = AiDesignJob::findOrFail(
                 $this->designJobId
             );
+
+            if (!app(AiCreditService::class)->hasValidReservation($job)) {
+
+                $this->markFailed(
+                    'subscription_quota_missing',
+                    'A valid quota reservation is required.'
+                );
+
+                return;
+            }
 
             /*
             |--------------------------------------------------------------------------
@@ -182,6 +193,9 @@ class ProcessAiAnalysisJob implements ShouldQueue
             throw new RuntimeException(
                 $message . ' Code: ' . $code
             );
+        } finally {
+
+            app(AiCreditService::class)->settleSafely($this->designJobId);
         }
     }
 
@@ -197,6 +211,8 @@ class ProcessAiAnalysisJob implements ShouldQueue
             'queue_failed',
             'The AI queue job did not complete.'
         );
+
+        app(AiCreditService::class)->settleSafely($this->designJobId);
     }
 
     private function markFailed(
@@ -210,6 +226,8 @@ class ProcessAiAnalysisJob implements ShouldQueue
 
         AiDesignJob::query()
             ->whereKey($this->designJobId)
+            ->where('type', 'analysis')
+            ->where('provider', 'openai')
             ->whereIn('status', ['queued', 'processing'])
             ->update([
                 'status' => 'failed',

@@ -17,6 +17,9 @@ use App\Http\Controllers\Api\ClientProjectFileController;
 use App\Http\Controllers\Api\ClientNotificationController;
 use App\Http\Controllers\Api\ClientDashboardController;
 use App\Http\Controllers\Api\ClientAiDesignController;
+use App\Http\Controllers\Api\SubscriptionController;
+use App\Http\Controllers\Api\SubscriptionCheckoutController;
+use App\Http\Controllers\Api\SubscriptionInvoiceController;
 
 
 Route::prefix('v1/auth')->group(function () {
@@ -73,6 +76,15 @@ Route::prefix('v1/client')
             ClientProfileController::class,
             'changePassword'
         ])->middleware('throttle:5,1');
+        Route::get(
+            'subscription',
+            [SubscriptionController::class, 'current']
+        );
+
+        Route::get(
+            'subscriptions',
+            [SubscriptionController::class, 'history']
+        );
 
     });
 
@@ -357,5 +369,57 @@ Route::prefix('v1/client')
             ClientAiDesignController::class,
             'quota',
         ]);
+        Route::prefix('subscription-orders')->group(function () {
 
+            Route::post(
+                '/',
+                [SubscriptionCheckoutController::class, 'store']
+            );
+
+            Route::get(
+                '/',
+                [SubscriptionCheckoutController::class, 'index']
+            );
+
+            Route::get(
+                '/{order}',
+                [SubscriptionCheckoutController::class, 'show']
+            )->whereUuid('order');
+
+            Route::post(
+                '/{order}/pay',
+                [SubscriptionCheckoutController::class, 'pay']
+            )->whereUuid('order');
+
+
+        });
+        Route::prefix('invoices')->group(function () {
+
+            Route::get(
+                '/',
+                [SubscriptionInvoiceController::class, 'index']
+            );
+
+            Route::get(
+                '/{invoice}',
+                [SubscriptionInvoiceController::class, 'show']
+            )->whereUuid('invoice');
+            Route::get(
+                '/{invoice}/pdf',
+                [SubscriptionInvoiceController::class, 'download']
+            )->whereUuid('invoice');
+
+        });
     });
+Route::prefix('v1')->group(function () {
+
+    Route::get(
+        'subscription-plans',
+        [SubscriptionController::class, 'plans']
+    );
+    Route::get(
+        'payments/zarinpal/callback',
+        [SubscriptionCheckoutController::class, 'callback']
+    )->name('payments.zarinpal.callback');
+});
+
