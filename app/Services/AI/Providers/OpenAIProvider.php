@@ -9,8 +9,10 @@ use RuntimeException;
 
 class OpenAIProvider
 {
-    public function analyze(array $prompt): array
-    {
+    public function analyze(
+        array $prompt,
+        array $media = []
+    ): array {
         $apiKey = config('services.openai.api_key');
 
         $model = config(
@@ -23,7 +25,101 @@ class OpenAIProvider
                 'OpenAI API key is not configured.'
             );
         }
+        $input = $prompt['input'];
 
+        $content = [
+            [
+                'type' => 'input_text',
+                'text' => $prompt['input'],
+            ],
+        ];
+
+        $roles = [
+            'property_photos' =>
+                'Actual client property photo. Use visible features '
+                . 'as evidence of the existing architecture.',
+
+            'design_references' =>
+                'Design inspiration only. Use for style, materials '
+                . 'and colors, not for actual property geometry.',
+        ];
+
+        $imageCount = 0;
+        $totalBytes = 0;
+
+        foreach ($roles as $group => $description) {
+
+            foreach ($media[$group] ?? [] as $image) {
+
+                $bytes = $image['bytes'] ?? null;
+
+                if (
+                    !is_string($bytes)
+                    || $bytes === ''
+                    || strlen($bytes) > 10 * 1024 * 1024
+                ) {
+                    throw new RuntimeException(
+                        'Invalid analysis image.'
+                    );
+                }
+
+                $info = @getimagesizefromstring($bytes);
+
+                if (
+                    !$info
+                    || !in_array($info['mime'] ?? null, [
+                        'image/jpeg',
+                        'image/png',
+                        'image/webp',
+                    ], true)
+                    || $info['mime'] !== ($image['mime_type'] ?? null)
+                ) {
+                    throw new RuntimeException(
+                        'Unsupported analysis image.'
+                    );
+                }
+
+                $imageCount++;
+                $totalBytes += strlen($bytes);
+
+                if (
+                    $imageCount > 5
+                    || $totalBytes > 25 * 1024 * 1024
+                ) {
+                    throw new RuntimeException(
+                        'Analysis media limit exceeded.'
+                    );
+                }
+
+                $content[] = [
+                    'type' => 'input_text',
+
+                    'text' =>
+                        'Image ' . $imageCount . ': ' . $description,
+                ];
+
+                $content[] = [
+                    'type' => 'input_image',
+
+                    'image_url' =>
+                        'data:' . $info['mime']
+                        . ';base64,'
+                        . base64_encode($bytes),
+
+                    'detail' => 'high',
+                ];
+            }
+        }
+
+        if ($imageCount > 0) {
+
+            $input = [
+                [
+                    'role' => 'user',
+                    'content' => $content,
+                ],
+            ];
+        }
         /*
         |--------------------------------------------------------------------------
         | Send Request
@@ -33,7 +129,7 @@ class OpenAIProvider
         $response = Http::withToken($apiKey)
             ->acceptJson()
             ->asJson()
-            ->connectTimeout(10)
+            ->connectTimeout(30)
             ->timeout(120)
             ->withoutRedirecting()
             ->post('https://api.openai.com/v1/responses', [
@@ -42,7 +138,7 @@ class OpenAIProvider
 
                 'instructions' => $prompt['instructions'],
 
-                'input' => $prompt['input'],
+                'input' => $input,
 
                 'store' => false,
 

@@ -12,6 +12,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
+use App\Services\AI\AiProjectMediaService;
 use RuntimeException;
 use Throwable;
 
@@ -114,10 +115,107 @@ class ProcessAiImageJob implements ShouldQueue
                 );
             }
 
-            // تولید تصویر
+            $analysisSnapshot = $analysis->input_snapshot;
+
+            $media = [
+                'property_photos' => [],
+                'design_references' => [],
+            ];
+
+            $hasVisualMedia = collect($analysisSnapshot['files'] ?? [])
+                ->contains(fn ($file) =>
+                    is_array($file)
+                    && in_array(
+                        $file['category'] ?? null,
+                        ['property_photo', 'design_reference'],
+                        true
+                    )
+                );
+
+            if ($hasVisualMedia) {
+
+                if (
+                    ($consent['share_project_media'] ?? false) !== true
+                ) {
+                    throw new RuntimeException(
+                        'Project media sharing consent is required.'
+                    );
+                }
+
+                $project = $job->clientProject()->firstOrFail();
+
+                $media = app(AiProjectMediaService::class)
+                    ->load($project, $analysisSnapshot);
+
+                if (
+                    empty($media['property_photos'])
+                    && empty($media['design_references'])
+                ) {
+                    throw new RuntimeException(
+                        'Project reference images are unavailable.'
+                    );
+                }
+            }
+
+// بررسی تغییر نکردن تصاویر پس از تحلیل
+            $manifest = [];
+
+            foreach ($media as $group => $images) {
+
+                $manifest[$group] = array_map(
+                    fn ($image) => [
+                        'id' => $image['id'],
+                        'category' => $image['category'],
+                        'mime_type' => $image['mime_type'],
+                        'width' => $image['width'],
+                        'height' => $image['height'],
+                        'sha256' => $image['sha256'],
+                    ],
+                    $images
+                );
+            }
+
+            if (
+                ($analysisSnapshot['media_analyzed'] ?? false) === true
+                && ($analysisSnapshot['analyzed_media'] ?? null) !== $manifest
+            ) {
+                throw new RuntimeException(
+                    'Project images changed after analysis.'
+                );
+            }
+
+// عکس اصلی محیط
+            $primaryPhoto = $media['property_photos'][0] ?? null;
+
+// تصاویر الهام‌بخش
+            $styleReferences = array_column(
+                $media['design_references'],
+                'bytes'
+            );
+
+            $snapshot = $job->input_snapshot;
+
+            $snapshot['generation_mode'] = match (true) {
+                $primaryPhoto !== null => 'property_redesign',
+                $styleReferences !== [] => 'style_reference',
+                default => 'text_concept',
+            };
+
+            $snapshot['reference_media'] = [
+                'property_photo' => $manifest['property_photos'][0] ?? null,
+
+                'design_references' => $manifest['design_references'],
+            ];
+
+            $job->update([
+                'input_snapshot' => $snapshot,
+            ]);
+
             $image = $provider->generate(
                 $job->prompt,
-                $job->negative_prompt
+                $job->negative_prompt,
+                $primaryPhoto['bytes'] ?? null,
+                $styleReferences
             );
 
             // ذخیره تصویر و تکمیل Job

@@ -27,13 +27,15 @@ class ClientAiDesignController extends Controller
         $validated = $request->validate([
             'request_key' => ['required', 'uuid'],
             'consent' => ['required', 'accepted'],
+            'share_project_media' => ['sometimes', 'boolean'],
         ]);
 
         $job = $this->service->requestAnalysis(
             (int) $request->user('client')->id,
             $project,
             $validated['request_key'],
-            true
+            true,
+            (bool) ($validated['share_project_media'] ?? false)
         );
 
         $statusCode = in_array(
@@ -212,6 +214,7 @@ class ClientAiDesignController extends Controller
         $validated = $request->validate([
             'request_key' => ['required', 'uuid'],
             'consent' => ['required', 'accepted'],
+            'share_project_media' => ['sometimes', 'boolean'],
         ]);
 
         $designJob = $this->service->requestImage(
@@ -219,7 +222,8 @@ class ClientAiDesignController extends Controller
             $project,
             $job,
             $validated['request_key'],
-            true
+            true,
+            (bool) ($validated['share_project_media'] ?? false)
         );
 
         $statusCode = in_array(
@@ -246,6 +250,8 @@ class ClientAiDesignController extends Controller
             'request_key' => ['required', 'uuid'],
 
             'consent' => ['required', 'accepted'],
+
+
 
             'mode' => [
                 'required',

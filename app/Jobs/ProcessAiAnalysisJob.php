@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
 use App\Services\AI\AiDesignUsageService;
+use App\Services\AI\AiProjectMediaService;
 
 class ProcessAiAnalysisJob implements ShouldQueue
 {
@@ -92,8 +93,94 @@ class ProcessAiAnalysisJob implements ShouldQueue
             |--------------------------------------------------------------------------
             */
 
+            $snapshot = $job->input_snapshot;
+
+            $consent = $snapshot['provider_consent'] ?? [];
+
+            if (
+                ($consent['provider'] ?? null) !== 'openai'
+                || ($consent['scope'] ?? null) !== 'questionnaire_analysis'
+                || empty($consent['accepted_at'])
+            ) {
+                throw new RuntimeException(
+                    'Analysis consent is required.'
+                );
+            }
+
+            $media = [
+                'property_photos' => [],
+                'design_references' => [],
+            ];
+
+            $hasVisualMedia = collect($snapshot['files'] ?? [])
+                ->contains(fn ($file) =>
+                    is_array($file)
+                    && in_array(
+                        $file['category'] ?? null,
+                        ['property_photo', 'design_reference'],
+                        true
+                    )
+                );
+
+            if ($hasVisualMedia) {
+
+                if (
+                    ($consent['share_project_media'] ?? false) !== true
+                ) {
+                    throw new RuntimeException(
+                        'Project media sharing consent is required.'
+                    );
+                }
+
+                $project = $job->clientProject()->firstOrFail();
+
+                if (
+                    (int) $job->client_questionnaire_id !==
+                    (int) ($snapshot['questionnaire']['response_id'] ?? 0)
+                ) {
+                    throw new RuntimeException(
+                        'Questionnaire mismatch.'
+                    );
+                }
+
+                $media = app(AiProjectMediaService::class)
+                    ->load($project, $snapshot);
+            }
+
+            $visualCounts = [
+                'property_photos' => count($media['property_photos']),
+                'design_references' => count($media['design_references']),
+            ];
+
+            if (
+                $hasVisualMedia
+                && array_sum($visualCounts) === 0
+            ) {
+                throw new RuntimeException(
+                    'No valid project images were found.'
+                );
+            }
+
+            $mediaManifest = [];
+
+            foreach ($media as $group => $images) {
+
+                $mediaManifest[$group] = array_map(
+                    fn ($image) => [
+                        'id' => $image['id'],
+                        'category' => $image['category'],
+                        'mime_type' => $image['mime_type'],
+                        'width' => $image['width'],
+                        'height' => $image['height'],
+                        'sha256' => $image['sha256'],
+                    ],
+                    $images
+                );
+            }
+
             $prompt = $builder->build(
-                $job->input_snapshot
+                $snapshot,
+                $visualCounts
             );
 
             $job->update([
@@ -111,7 +198,10 @@ class ProcessAiAnalysisJob implements ShouldQueue
             |--------------------------------------------------------------------------
             */
 
-            $response = $provider->analyze($prompt);
+            $response = $provider->analyze(
+                $prompt,
+                $media
+            );
 
             /*
             |--------------------------------------------------------------------------
@@ -119,7 +209,11 @@ class ProcessAiAnalysisJob implements ShouldQueue
             |--------------------------------------------------------------------------
             */
 
-            DB::transaction(function () use ($response) {
+            DB::transaction(function () use (
+                $response,
+                $visualCounts,
+                $mediaManifest
+            ) {
 
                 $job = AiDesignJob::query()
                     ->lockForUpdate()
@@ -140,9 +234,18 @@ class ProcessAiAnalysisJob implements ShouldQueue
 
                     'sort_order' => 0,
                 ]);
+                $snapshot = $job->input_snapshot;
 
+                $snapshot['media_analyzed'] =
+                    array_sum($visualCounts) > 0;
+
+                $snapshot['analyzed_media'] = $mediaManifest;
+
+                $snapshot['visual_input_counts'] = $visualCounts;
                 $job->update([
                     'status' => 'completed',
+
+                    'input_snapshot' => $snapshot,
 
                     'provider_job_id' =>
                         $response['provider_job_id'],

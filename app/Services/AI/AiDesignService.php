@@ -35,7 +35,8 @@ class AiDesignService
         int $clientId,
         int $projectId,
         string $requestKey,
-        bool $consent
+        bool $consent,
+        bool $shareProjectMedia = false
     ): AiDesignJob {
 
         if (!Str::isUuid($requestKey)) {
@@ -72,7 +73,8 @@ class AiDesignService
         return DB::transaction(function () use (
             $clientId,
             $projectId,
-            $requestKey
+            $requestKey,
+            $shareProjectMedia
         ) {
 
             // Lock client before quota validation
@@ -92,7 +94,13 @@ class AiDesignService
 
             if ($existing) {
 
-                if ($existing->type !== 'analysis') {
+                if (
+                    $existing->type !== 'analysis'
+                    || (bool) (
+                        $existing->input_snapshot['provider_consent']
+                        ['share_project_media'] ?? false
+                    ) !== $shareProjectMedia
+                ) {
                     throw ValidationException::withMessages([
                         'request_key' => [
                             'Request key is already in use.',
@@ -131,10 +139,24 @@ class AiDesignService
             $snapshot = $this->analyzer->buildSnapshot(
                 $project
             );
+            if (
+                $this->hasProjectVisualMedia($snapshot)
+                && !$shareProjectMedia
+            ) {
+                throw ValidationException::withMessages([
+                    'share_project_media' => [
+                        'Consent to analyze project images is required.',
+                    ],
+                ]);
+            }
 
             $snapshot['provider_consent'] = [
                 'provider' => 'openai',
+
                 'scope' => 'questionnaire_analysis',
+
+                'share_project_media' => $shareProjectMedia,
+
                 'accepted_at' => now()->toIso8601String(),
             ];
 
@@ -186,7 +208,8 @@ class AiDesignService
         int $projectId,
         int $analysisId,
         string $requestKey,
-        bool $consent
+        bool $consent,
+        bool $shareProjectMedia = false
     ): AiDesignJob {
 
         if (!Str::isUuid($requestKey)) {
@@ -221,7 +244,8 @@ class AiDesignService
             $clientId,
             $projectId,
             $analysisId,
-            $requestKey
+            $requestKey,
+            $shareProjectMedia
         ) {
 
             // Lock client before quota validation
@@ -244,6 +268,10 @@ class AiDesignService
                 if (
                     $existing->type !== 'image'
                     || (int) $existing->parent_job_id !== $analysisId
+                    || (bool) (
+                        $existing->input_snapshot['provider_consent']
+                        ['share_project_media'] ?? false
+                    ) !== $shareProjectMedia
                 ) {
                     throw ValidationException::withMessages([
                         'request_key' =>
@@ -266,6 +294,19 @@ class AiDesignService
                 ->where('type', 'analysis')
                 ->where('status', 'completed')
                 ->findOrFail($analysisId);
+
+            if (
+                $this->hasProjectVisualMedia(
+                    $analysis->input_snapshot ?? []
+                )
+                && !$shareProjectMedia
+            ) {
+                throw ValidationException::withMessages([
+                    'share_project_media' => [
+                        'Consent to use project images for redesign is required.',
+                    ],
+                ]);
+            }
 
             $result = $analysis->results()
                 ->where('type', 'analysis')
@@ -345,7 +386,11 @@ class AiDesignService
 
                     'provider_consent' => [
                         'provider' => 'openai',
+
                         'scope' => 'image_generation',
+
+                        'share_project_media' => $shareProjectMedia,
+
                         'accepted_at' => now()->toIso8601String(),
                     ],
                 ],
@@ -735,5 +780,25 @@ class AiDesignService
 
             return $job;
         });
+    }
+    private function hasProjectVisualMedia(
+        array $snapshot
+    ): bool {
+
+        foreach ($snapshot['files'] ?? [] as $file) {
+
+            if (
+                is_array($file)
+                && in_array(
+                    $file['category'] ?? null,
+                    ['property_photo', 'design_reference'],
+                    true
+                )
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
