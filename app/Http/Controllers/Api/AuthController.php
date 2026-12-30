@@ -11,6 +11,7 @@ use Tymon\JWTAuth\Exceptions\JWTException;
 use App\Services\Billing\SubscriptionService;
 use Illuminate\Support\Facades\DB;
 use App\Services\Billing\ReferralService;
+use App\Services\Notifications\DunaNotificationService;
 
 class AuthController extends Controller
 {
@@ -79,6 +80,11 @@ class AuthController extends Controller
 
             app(SubscriptionService::class)
                 ->grantTrial($client->id);
+            app(DunaNotificationService::class)->queue(
+                clientId: $client->id,
+                eventCode: 'welcome',
+                reference: 'registration'
+            );
 
             return $client;
 

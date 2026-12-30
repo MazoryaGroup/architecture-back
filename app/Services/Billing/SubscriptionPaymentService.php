@@ -82,8 +82,9 @@ class SubscriptionPaymentService
 
                     if ($payment->status === 'pending') {
 
-                        $this->assertNoActiveSubscription(
-                            $clientId
+                        $this->assertCompatibleSubscription(
+                            $clientId,
+                            $order
                         );
                     }
 
@@ -111,7 +112,7 @@ class SubscriptionPaymentService
                     );
                 }
 
-                $this->assertNoActiveSubscription($clientId);
+                $this->assertCompatibleSubscription($clientId, $order);
 
                 /*
                 |--------------------------------------------------------------------------
@@ -352,24 +353,29 @@ class SubscriptionPaymentService
     |--------------------------------------------------------------------------
     */
 
-    private function assertNoActiveSubscription(
-        int $clientId
+    private function assertCompatibleSubscription(
+        int $clientId,
+        SubscriptionOrder $order
     ): void {
 
         $this->subscriptions->expireForClient(
             $clientId
         );
 
-        $exists = ClientSubscription::query()
+        $active = ClientSubscription::query()
             ->forClient($clientId)
             ->where('status', 'active')
-            ->exists();
+            ->lockForUpdate()
+            ->first();
 
-        if ($exists) {
+        if (
+            $active
+            && (int) $order->replaces_subscription_id !== (int) $active->id
+        ) {
 
             abort(
                 409,
-                'An active subscription already exists.'
+                'The active subscription has changed. Review the order.'
             );
         }
     }

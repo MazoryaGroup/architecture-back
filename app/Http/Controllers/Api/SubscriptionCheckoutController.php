@@ -352,6 +352,19 @@ class SubscriptionCheckoutController extends Controller
 
             'subscription_id' => $order->client_subscription_id,
 
+            'replaces_subscription_id' =>
+                $order->replaces_subscription_id,
+
+            'carryover' => [
+
+                'analysis' => (int) $order->carried_analysis,
+
+                'image' => (int) $order->carried_image,
+
+                'panorama' => (int) $order->carried_panorama,
+
+            ],
+
             'limits' => [
 
                 'analysis' => $order->analysis_limit,

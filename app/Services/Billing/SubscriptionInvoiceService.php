@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Models\AiCreditTransaction;
 use App\Models\Client;
 use App\Models\ClientSubscription;
 use App\Models\SubscriptionInvoice;
@@ -102,22 +103,9 @@ class SubscriptionInvoiceService
                 );
             }
 
-            foreach (['analysis', 'image', 'panorama'] as $operation) {
-
-                if (
-                    $subscription->limitFor($operation)
-                    !== (int) $order->{$operation . '_limit'}
-                ) {
-
-                    throw new RuntimeException(
-                        'Subscription quota does not match order.'
-                    );
-                }
-            }
-
             /*
             |--------------------------------------------------------------------------
-            | Prevent Duplicate Invoice
+            | Preserve Existing Invoice Snapshot
             |--------------------------------------------------------------------------
             */
 
@@ -127,7 +115,12 @@ class SubscriptionInvoiceService
 
                 if (
                     (int) $existing->subscription_payment_id
-                    !== (int) $payment->id
+                        !== (int) $payment->id
+
+                    || (int) $existing->amount_rial
+                        !== (int) $order->price_rial
+
+                    || $existing->currency !== 'IRR'
                 ) {
 
                     throw new RuntimeException(
@@ -135,7 +128,90 @@ class SubscriptionInvoiceService
                     );
                 }
 
+                foreach (
+                    ['analysis', 'image', 'panorama']
+                    as $operation
+                ) {
+
+                    $field = $operation . '_limit';
+
+                    if (
+                        (int) $existing->getAttribute($field)
+                        !== (int) $order->getAttribute($field)
+                    ) {
+
+                        throw new RuntimeException(
+                            'Invoice quota snapshot mismatch.'
+                        );
+                    }
+                }
+
                 return $existing;
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Validate Purchased And Carried Quotas
+            |--------------------------------------------------------------------------
+            */
+
+            foreach (
+                ['analysis', 'image', 'panorama']
+                as $operation
+            ) {
+
+                $purchased = (int) $order->getAttribute(
+                    $operation . '_limit'
+                );
+
+                $carried = (int) $order->getAttribute(
+                    'carried_' . $operation
+                );
+
+                $expected = $purchased + $carried;
+
+                if (
+                    $subscription->limitFor($operation)
+                    < $expected
+                ) {
+
+                    throw new RuntimeException(
+                        'Subscription quota does not match order.'
+                    );
+                }
+
+                if ($carried > 0) {
+
+                    $transferred = (int) AiCreditTransaction::query()
+
+                        ->where(
+                            'client_subscription_id',
+                            $subscription->id
+                        )
+
+                        ->where('type', 'grant')
+
+                        ->where('operation', $operation)
+
+                        ->where(
+                            'event_key',
+                            'like',
+                            'replacement:'
+                            . $order->id
+                            . ':'
+                            . $operation
+                            . ':in:%'
+                        )
+
+                        ->sum('credits_delta');
+
+                    if ($transferred !== $carried) {
+
+                        throw new RuntimeException(
+                            'Subscription carryover ledger mismatch.'
+                        );
+                    }
+                }
             }
 
             /*

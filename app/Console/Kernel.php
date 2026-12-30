@@ -32,6 +32,11 @@ class Kernel extends ConsoleKernel
         $schedule->command('ai:settle-quotas')
             ->everyMinute()
             ->withoutOverlapping(10);
+
+        $schedule->command('subscriptions:finalize-replacements --limit=100')
+            ->everyMinute()
+            ->withoutOverlapping(10);
+
         $schedule->command('referrals:settle --limit=100')
             ->everyMinute()
             ->withoutOverlapping(10);
@@ -39,6 +44,24 @@ class Kernel extends ConsoleKernel
         $schedule->command('referrals:release-discounts --limit=100')
             ->everyMinute()
             ->withoutOverlapping(10);
+        $schedule->command(
+            'duna:notifications:dispatch --execute --limit=20'
+        )
+            ->everyMinute()
+            ->withoutOverlapping(20)
+            ->runInBackground()
+            ->when(fn () =>
+                config('duna_notifications.worker_enabled') === true
+            );
+        $schedule->command(
+            'duna:notifications:subscription-reminders --execute'
+        )
+            ->hourly()
+            ->withoutOverlapping(30)
+            ->runInBackground()
+            ->when(fn () =>
+                config('duna_notifications.worker_enabled') === true
+            );
         /*
 |--------------------------------------------------------------------------
 | Recover Subscription Payments

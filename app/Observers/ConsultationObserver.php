@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Filament\Services\ClientNotificationService;
 use App\Models\Consultation;
+use App\Services\Notifications\DunaNotificationService;
 
 class ConsultationObserver
 {
@@ -96,6 +97,20 @@ class ConsultationObserver
             $titleFa,
             $titleEn
         );
+        if ($consultation->status === 'confirmed') {
+
+            app(DunaNotificationService::class)->queue(
+                clientId: $consultation->client_id,
+                eventCode: 'consultation_confirmed',
+                reference: 'consultation:' . $consultation->id,
+                context: [
+                    'consultation_id' => $consultation->id,
+                    'client_project_id' =>
+                        $consultation->client_project_id,
+                ]
+            );
+        }
+
     }
 
     private function send(

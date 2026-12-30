@@ -93,6 +93,17 @@ class AiCreditService
                 );
             }
 
+            if (
+                app(SubscriptionReplacementService::class)
+                    ->protectsBalance($subscription)
+            ) {
+
+                abort(
+                    409,
+                    'Subscription change is finalizing. Please try again shortly.'
+                );
+            }
+
             if (!$subscription->hasQuota($operation)) {
 
                 abort(
@@ -257,7 +268,11 @@ class AiCreditService
                 |--------------------------------------------------------------------------
                 */
 
-            } elseif ($subscription->isActive()) {
+            } elseif (
+                $subscription->isActive()
+                || app(SubscriptionReplacementService::class)
+                    ->protectsBalance($subscription)
+            ) {
 
                 $type = 'refund';
 

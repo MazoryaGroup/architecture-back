@@ -93,13 +93,6 @@ class SubscriptionOrderService
             $activeSubscription = $this->subscriptions
                 ->activeSubscription($clientId);
 
-            if ($activeSubscription) {
-
-                abort(
-                    409,
-                    'An active subscription already exists.'
-                );
-            }
 
             /*
             |--------------------------------------------------------------------------
@@ -175,6 +168,9 @@ class SubscriptionOrderService
                 'public_id' => (string) Str::uuid(),
 
                 'client_id' => $client->id,
+
+                'replaces_subscription_id' =>
+                    $activeSubscription?->id,
 
                 'subscription_plan_id' => $plan->id,
 

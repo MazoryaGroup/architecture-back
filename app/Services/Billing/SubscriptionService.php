@@ -10,6 +10,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use App\Models\SubscriptionOrder;
 use RuntimeException;
+use App\Services\Notifications\DunaNotificationService;
 
 class SubscriptionService
 {
@@ -307,12 +308,27 @@ class SubscriptionService
                 $now
             );
 
-            $hasActiveSubscription = ClientSubscription::query()
+            $previousSubscription = ClientSubscription::query()
                 ->forClient($clientId)
                 ->where('status', 'active')
-                ->exists();
+                ->lockForUpdate()
+                ->first();
 
-            if ($hasActiveSubscription) {
+            $replacement = app(
+                SubscriptionReplacementService::class
+            );
+
+            if (
+                $previousSubscription
+                && (
+                    (int) $order->replaces_subscription_id
+                        !== (int) $previousSubscription->id
+
+                    || $replacement->hasUnsettledReservations(
+                        $previousSubscription
+                    )
+                )
+            ) {
 
                 $order->update([
                     'status' => 'payment_review',
@@ -320,6 +336,21 @@ class SubscriptionService
                 ]);
 
                 return null;
+            }
+
+            $carried = $replacement->carryover(
+                $order,
+                $previousSubscription
+            );
+
+            if ($previousSubscription) {
+
+                $replacement->closePrevious(
+                    $order,
+                    $previousSubscription,
+                    $carried,
+                    $now
+                );
             }
 
             /*
@@ -416,9 +447,21 @@ class SubscriptionService
             | Complete Order
             |--------------------------------------------------------------------------
             */
+            $replacement->grantCarried(
+                $order,
+                $subscription,
+                $carried
+            );
+
             $order->update([
 
                 'client_subscription_id' => $subscription->id,
+
+                'carried_analysis' => $carried['analysis'],
+
+                'carried_image' => $carried['image'],
+
+                'carried_panorama' => $carried['panorama'],
 
                 'status' => 'paid',
 
@@ -431,6 +474,28 @@ class SubscriptionService
 
             app(SubscriptionInvoiceService::class)
                 ->issueForPaidOrder($order->id);
+
+            /*
+            |--------------------------------------------------------------------------
+            | Queue Subscription Notification
+            |--------------------------------------------------------------------------
+            */
+
+            $eventCode = $previousSubscription
+                ? 'subscription_changed'
+                : 'subscription_purchased';
+
+            app(DunaNotificationService::class)->queue(
+                clientId: $clientId,
+                eventCode: $eventCode,
+                reference: 'order:' . $order->id,
+                context: [
+                    'order_id' => $order->id,
+                    'subscription_id' => $subscription->id,
+                    'previous_subscription_id' =>
+                        $previousSubscription?->id,
+                ]
+            );
 
             return $subscription;
 
@@ -478,6 +543,13 @@ class SubscriptionService
             ->first();
 
         if (!$subscription) {
+            return 0;
+        }
+
+        if (
+            app(SubscriptionReplacementService::class)
+                ->protectsBalance($subscription)
+        ) {
             return 0;
         }
 

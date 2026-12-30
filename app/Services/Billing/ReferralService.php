@@ -16,6 +16,7 @@ use App\Models\SubscriptionOrder;
 use App\Models\ReferralMilestone;
 use App\Models\ClientReferralReward;
 use Illuminate\Database\Eloquent\Builder;
+use App\Services\Notifications\DunaNotificationService;
 
 class ReferralService
 {
@@ -326,7 +327,7 @@ class ReferralService
                         + $milestone->panorama_reward
                     ) > 0;
 
-                $client->referralRewards()->create([
+                $reward = $client->referralRewards()->create([
 
                     'referral_milestone_id' => $milestone->id,
 
@@ -352,8 +353,19 @@ class ReferralService
                         : 'none',
 
                 ]);
+                app(DunaNotificationService::class)->queue(
+                    clientId: $client->id,
+                    eventCode: 'referral_rewarded',
+                    reference: 'reward:' . $reward->id,
+                    context: [
+                        'reward_id' => $reward->id,
+                        'milestone_id' => $milestone->id,
+                    ]
+                );
 
                 $created++;
+
+
             }
 
             return $created;

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use App\Services\AI\AiProjectMediaService;
 use RuntimeException;
 use Throwable;
+use App\Services\Notifications\DunaAiNotificationService;
 
 class ProcessAiImageJob implements ShouldQueue
 {
@@ -223,6 +224,8 @@ class ProcessAiImageJob implements ShouldQueue
                 $job->id,
                 $image
             );
+            app(DunaAiNotificationService::class)
+                ->queueSafely($job->id);
 
         } catch (Throwable $exception) {
 

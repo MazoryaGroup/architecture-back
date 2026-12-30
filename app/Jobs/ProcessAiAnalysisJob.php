@@ -16,6 +16,7 @@ use RuntimeException;
 use Throwable;
 use App\Services\AI\AiDesignUsageService;
 use App\Services\AI\AiProjectMediaService;
+use App\Services\Notifications\DunaAiNotificationService;
 
 class ProcessAiAnalysisJob implements ShouldQueue
 {
@@ -267,6 +268,8 @@ class ProcessAiAnalysisJob implements ShouldQueue
                     'completed_at' => now(),
                 ]);
             });
+            app(DunaAiNotificationService::class)
+                ->queueSafely($this->designJobId);
 
         } catch (Throwable $exception) {
 
