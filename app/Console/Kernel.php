@@ -32,6 +32,13 @@ class Kernel extends ConsoleKernel
         $schedule->command('ai:settle-quotas')
             ->everyMinute()
             ->withoutOverlapping(10);
+        $schedule->command('referrals:settle --limit=100')
+            ->everyMinute()
+            ->withoutOverlapping(10);
+
+        $schedule->command('referrals:release-discounts --limit=100')
+            ->everyMinute()
+            ->withoutOverlapping(10);
         /*
 |--------------------------------------------------------------------------
 | Recover Subscription Payments

@@ -274,6 +274,15 @@ class SubscriptionPaymentService
                     ]);
                 }
 
+                if ($definitiveRejection) {
+
+                    app(ReferralDiscountService::class)
+                        ->releaseRejectedPayment(
+                            $lockedOrder,
+                            $lockedPayment
+                        );
+                }
+
                 return $this->paymentResult(
                     $lockedOrder,
                     $lockedPayment

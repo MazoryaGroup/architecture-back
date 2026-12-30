@@ -36,7 +36,7 @@ class ClientPasswordController extends Controller
         $data = $request->validate([
             'token' => 'required|string|max:255',
             'email' => 'required|email',
-            'password' => 'required|string|min:12|max:72|confirmed',
+            'password' => 'required|string|min:8|max:72|confirmed',
             'password_confirmation' => 'required|string',
         ]);
 

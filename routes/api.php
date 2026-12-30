@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\ClientAiDesignController;
 use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\SubscriptionCheckoutController;
 use App\Http\Controllers\Api\SubscriptionInvoiceController;
+use App\Http\Controllers\Api\ClientReferralController;
 
 
 Route::prefix('v1/auth')->group(function () {
@@ -369,6 +370,20 @@ Route::prefix('v1/client')
             ClientAiDesignController::class,
             'quota',
         ]);
+        Route::get(
+            'referral',
+            [ClientReferralController::class, 'summary']
+        );
+
+        Route::post(
+            'referral/code',
+            [ClientReferralController::class, 'createCode']
+        );
+
+        Route::get(
+            'referrals',
+            [ClientReferralController::class, 'index']
+        );
         Route::prefix('subscription-orders')->group(function () {
 
             Route::post(
@@ -408,6 +423,8 @@ Route::prefix('v1/client')
                 '/{invoice}/pdf',
                 [SubscriptionInvoiceController::class, 'download']
             )->whereUuid('invoice');
+
+
 
         });
     });

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Client;
+use App\Models\Client;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -60,7 +60,7 @@ class ClientProfileController extends Controller
             'password' => [
                 'required',
                 'string',
-                'min:12',
+                'min:8',
                 'max:72',
                 'confirmed',
                 'different:current_password',

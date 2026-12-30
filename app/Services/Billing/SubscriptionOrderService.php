@@ -18,7 +18,8 @@ class SubscriptionOrderService
     public function createOrder(
         int $clientId,
         int $planId,
-        string $requestKey
+        string $requestKey,
+        ?int $referralRewardId = null
     ): SubscriptionOrder {
 
         if (!Str::isUuid($requestKey)) {
@@ -33,7 +34,8 @@ class SubscriptionOrderService
         return DB::transaction(function () use (
             $clientId,
             $planId,
-            $requestKey
+            $requestKey,
+            $referralRewardId
         ) {
 
             /*
@@ -69,6 +71,7 @@ class SubscriptionOrderService
                 if (
                     (int) $existing->subscription_plan_id
                     !== $planId
+                    || $existing->referral_reward_id !== $referralRewardId
                 ) {
 
                     throw ValidationException::withMessages([
@@ -124,6 +127,9 @@ class SubscriptionOrderService
                         'status' => 'expired',
                     ]);
 
+                    app(ReferralDiscountService::class)
+                        ->releaseWithoutPayment($openOrder);
+
                 } else {
 
                     abort(
@@ -152,7 +158,19 @@ class SubscriptionOrderService
             |--------------------------------------------------------------------------
             */
 
-            return SubscriptionOrder::create([
+            $discounts = app(ReferralDiscountService::class);
+
+            $reward = $discounts->lockAvailable(
+                $clientId,
+                $referralRewardId
+            );
+
+            $pricing = $discounts->snapshot(
+                (int) $plan->price_rial,
+                $reward
+            );
+
+            $order = SubscriptionOrder::create([
 
                 'public_id' => (string) Str::uuid(),
 
@@ -166,7 +184,7 @@ class SubscriptionOrderService
 
                 'plan_title_en' => $plan->title_en,
 
-                'price_rial' => $plan->price_rial,
+                ...$pricing,
 
                 'duration_days' => $plan->duration_days,
 
@@ -181,6 +199,10 @@ class SubscriptionOrderService
                 'expires_at' => now()->addMinutes(30),
 
             ]);
+
+            $discounts->reserve($order, $reward);
+
+            return $order;
         });
     }
 

@@ -262,6 +262,9 @@ class SubscriptionService
                     ->where('type', 'paid')
                     ->findOrFail($order->client_subscription_id);
 
+                app(ReferralDiscountService::class)
+                    ->redeem($order);
+
                 app(SubscriptionInvoiceService::class)
                     ->issueForPaidOrder($order->id);
 
@@ -422,6 +425,9 @@ class SubscriptionService
                 'paid_at' => $payment->verified_at,
 
             ]);
+
+            app(ReferralDiscountService::class)
+                ->redeem($order);
 
             app(SubscriptionInvoiceService::class)
                 ->issueForPaidOrder($order->id);

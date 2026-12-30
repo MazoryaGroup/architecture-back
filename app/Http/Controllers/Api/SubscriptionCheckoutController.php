@@ -25,6 +25,13 @@ class SubscriptionCheckoutController extends Controller
     {
         $data = $request->validate([
 
+            'referral_reward_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                'min:1',
+            ],
+
             'plan_id' => [
                 'required',
                 'integer',
@@ -44,7 +51,11 @@ class SubscriptionCheckoutController extends Controller
 
             (int) $data['plan_id'],
 
-            $data['request_key']
+            $data['request_key'],
+
+            isset($data['referral_reward_id'])
+                ? (int) $data['referral_reward_id']
+                : null
         );
 
         $statusCode = $order->wasRecentlyCreated
@@ -311,6 +322,25 @@ class SubscriptionCheckoutController extends Controller
             'title_fa' => $order->plan_title_fa,
 
             'title_en' => $order->plan_title_en,
+
+            'original_price_rial' =>
+                (int) ($order->original_price_rial ?? $order->price_rial),
+
+            'original_price_toman' => intdiv(
+                (int) ($order->original_price_rial ?? $order->price_rial),
+                10
+            ),
+
+            'discount_percent' => (int) $order->discount_percent,
+
+            'discount_rial' => (int) $order->discount_rial,
+
+            'discount_toman' => intdiv(
+                (int) $order->discount_rial,
+                10
+            ),
+
+            'referral_reward_id' => $order->referral_reward_id,
 
             'price_rial' => $order->price_rial,
 

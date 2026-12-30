@@ -8,6 +8,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Tymon\JWTAuth\Contracts\JWTSubject;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Client extends Authenticatable implements JWTSubject
 {
@@ -94,5 +95,29 @@ class Client extends Authenticatable implements JWTSubject
     public function subscriptionOrders(): HasMany
     {
         return $this->hasMany(SubscriptionOrder::class);
+    }
+    public function referralCode(): HasOne
+    {
+        return $this->hasOne(ClientReferralCode::class);
+    }
+
+    public function sentReferrals(): HasMany
+    {
+        return $this->hasMany(
+            ClientReferral::class,
+            'referrer_client_id'
+        );
+    }
+
+    public function receivedReferral(): HasOne
+    {
+        return $this->hasOne(
+            ClientReferral::class,
+            'referred_client_id'
+        );
+    }
+    public function referralRewards(): HasMany
+    {
+        return $this->hasMany(ClientReferralReward::class);
     }
 }

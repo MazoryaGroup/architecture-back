@@ -19,6 +19,10 @@ class SubscriptionOrder extends Model
         'request_key',
         'plan_title_fa',
         'plan_title_en',
+        'original_price_rial',
+        'discount_percent',
+        'discount_rial',
+        'referral_reward_id',
         'price_rial',
         'duration_days',
         'analysis_limit',
@@ -39,6 +43,10 @@ class SubscriptionOrder extends Model
     ];
 
     protected $casts = [
+        'original_price_rial' => 'integer',
+        'discount_percent' => 'integer',
+        'discount_rial' => 'integer',
+        'referral_reward_id' => 'integer',
         'price_rial' => 'integer',
         'duration_days' => 'integer',
         'analysis_limit' => 'integer',

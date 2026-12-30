@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use Tymon\JWTAuth\Exceptions\JWTException;
 use App\Services\Billing\SubscriptionService;
 use Illuminate\Support\Facades\DB;
+use App\Services\Billing\ReferralService;
 
 class AuthController extends Controller
 {
@@ -22,27 +23,53 @@ class AuthController extends Controller
         }
 
         $data = $request->validate([
+
             'name' => 'required|string|max:255',
+
             'email' => 'required|email|max:255|unique:clients,email',
+
             'phone' => 'nullable|string|max:20',
-            'password' => 'required|string|min:12|max:72|confirmed',
+
+            'password' => 'required|string|min:8|max:72|confirmed',
+
             'locale' => 'nullable|in:fa,en',
+
+            'referral_code' => 'nullable|string|max:16',
+
         ]);
 
         $client = DB::transaction(function () use ($data) {
 
             $client = new Client([
+
                 'name' => $data['name'],
+
                 'email' => $data['email'],
+
                 'phone' => $data['phone'] ?? null,
+
                 'password' => $data['password'],
+
                 'locale' => $data['locale'] ?? 'fa',
+
             ]);
 
             $client->is_active = true;
+
             $client->last_login_at = now();
 
             $client->save();
+
+            /*
+            |--------------------------------------------------------------------------
+            | Register Referral
+            |--------------------------------------------------------------------------
+            */
+
+            app(ReferralService::class)->recordRegistration(
+                $client,
+                $data['referral_code'] ?? null
+            );
 
             /*
             |--------------------------------------------------------------------------
@@ -54,6 +81,7 @@ class AuthController extends Controller
                 ->grantTrial($client->id);
 
             return $client;
+
         });
 
         $token = auth('client')->login($client);
