@@ -46,11 +46,13 @@ return [
 
         'api_public' => [
             'driver' => 'local',
-            'root' => storage_path('app/public'),
-            'url' => env('APP_URL') . '/storage',
+            'root' => 'storage',  // ← مسیر نسبی به base_path() یعنی main-laravel/storage
+            'url' => env('APP_URL') . '/storage', // URL روی ساب‌دامین api
             'visibility' => 'public',
-            'throw' => false,
+            'throw' => true,
         ],
+
+
         'ai_designs' => [
             'driver' => 'local',
             'root' => storage_path('app/private/ai-designs'),

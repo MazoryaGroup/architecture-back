@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\SubscriptionCheckoutController;
 use App\Http\Controllers\Api\SubscriptionInvoiceController;
 use App\Http\Controllers\Api\ClientReferralController;
+use App\Http\Controllers\Api\GalleryController;
 
 
 Route::prefix('v1/auth')->group(function () {
@@ -371,6 +372,10 @@ Route::prefix('v1/client')
             'quota',
         ]);
         Route::get(
+            'ai/history',
+            [ClientAiDesignController::class, 'history']
+        );
+        Route::get(
             'referral',
             [ClientReferralController::class, 'summary']
         );
@@ -429,6 +434,16 @@ Route::prefix('v1/client')
         });
     });
 Route::prefix('v1')->group(function () {
+
+    Route::get(
+        'gallery/categories',
+        [GalleryController::class, 'categories']
+    );
+
+    Route::get(
+        'gallery',
+        [GalleryController::class, 'index']
+    );
 
     Route::get(
         'subscription-plans',

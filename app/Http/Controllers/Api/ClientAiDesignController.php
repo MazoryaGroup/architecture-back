@@ -51,7 +51,186 @@ class ClientAiDesignController extends Controller
             'data' => $this->serializeJob($job),
         ], $statusCode);
     }
+    public function history(
+        Request $request
+    ): JsonResponse {
 
+        $client = $request->user('client');
+
+        abort_unless($client, 401);
+
+        $validated = $request->validate([
+
+            'project_id' => [
+                'nullable', 'integer', 'min:1'
+            ],
+
+            'type' => [
+                'nullable', 'in:analysis,image,panorama'
+            ],
+
+            'status' => [
+                'nullable',
+                'in:queued,processing,completed,failed,cancelled'
+            ],
+
+            'per_page' => [
+                'nullable', 'integer', 'min:1', 'max:50'
+            ],
+
+            'page' => [
+                'nullable', 'integer', 'min:1'
+            ],
+
+        ]);
+
+        $projects = ClientProject::query()
+            ->forClient((int) $client->id);
+
+        $query = AiDesignJob::query()
+            ->whereIn(
+                'client_project_id',
+                (clone $projects)->select('id')
+            )
+            ->with('results');
+
+        if (!empty($validated['project_id'])) {
+
+            $query->where(
+                'client_project_id',
+                $validated['project_id']
+            );
+        }
+
+        if (!empty($validated['type'])) {
+
+            $query->where(
+                'type',
+                $validated['type']
+            );
+        }
+
+        if (!empty($validated['status'])) {
+
+            $query->where(
+                'status',
+                $validated['status']
+            );
+        }
+
+        $jobs = $query
+            ->latest('id')
+            ->paginate(
+                (int) ($validated['per_page'] ?? 20)
+            );
+
+        $titles = (clone $projects)
+            ->whereIn(
+                'id',
+                $jobs->getCollection()
+                    ->pluck('client_project_id')
+                    ->unique()
+            )
+            ->pluck('title', 'id');
+
+        $data = $jobs->getCollection()
+            ->map(function (AiDesignJob $job) use ($titles) {
+
+                $item = $this->serializeJob($job);
+
+                $item['project_title'] = $titles->get(
+                    $job->client_project_id
+                );
+
+                $item['results'] = $job->status === 'completed'
+
+                    ? $job->results->map(function ($result) use ($job) {
+
+                        $hasFile = in_array(
+                                $result->type,
+                                ['image', 'panorama'],
+                                true
+                            )
+                            && $result->type === $job->type
+                            && $result->disk === 'ai_designs'
+                            && filled($result->file_path);
+
+                        return [
+
+                            'id' => $result->id,
+
+                            'type' => $result->type,
+
+                            'title' => $result->title,
+
+                            'width' => $result->width,
+
+                            'height' => $result->height,
+
+                            'size_bytes' => $result->size_bytes,
+
+                            'mime_type' => $result->mime_type,
+
+                            'file_url' => $hasFile
+
+                                ? route('client.ai.results.file', [
+
+                                    'project' =>
+                                        $job->client_project_id,
+
+                                    'job' => $job->id,
+
+                                    'result' => $result->id,
+
+                                ], false)
+
+                                : null,
+
+                            'data' => $result->type === 'analysis'
+
+                                ? Arr::only(
+                                    $result->result_data ?? [],
+                                    [
+                                        'concept_name',
+                                        'summary',
+                                        'design_style',
+                                    ]
+                                )
+
+                                : null,
+
+                        ];
+
+                    })->values()
+
+                    : [];
+
+                return $item;
+
+            })->values();
+
+        return response()->json([
+
+            'is_status' => true,
+
+            'statusCode' => 200,
+
+            'data' => $data,
+
+            'meta' => [
+
+                'current_page' => $jobs->currentPage(),
+
+                'last_page' => $jobs->lastPage(),
+
+                'per_page' => $jobs->perPage(),
+
+                'total' => $jobs->total(),
+
+            ],
+
+        ]);
+    }
     public function index(
         Request $request,
         int $project
