@@ -195,7 +195,7 @@ class BlogController extends Controller
                 [$blog->category] ?? $blog->category,
 
             'cover_image' => $blog->cover_image
-                ? Storage::disk('public')->url(
+                ? Storage::disk('api_public')->url(
                     $blog->cover_image
                 )
                 : null,

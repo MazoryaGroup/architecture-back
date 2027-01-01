@@ -71,7 +71,7 @@ class BlogResource extends Resource
                                     'image/png',
                                     'image/webp',
                                 ])
-                                ->disk('public')
+                                ->disk('api_public')
                                 ->directory('blogs/covers')
                                 ->visibility('public')
                                 ->preventFilePathTampering()
@@ -214,7 +214,7 @@ class BlogResource extends Resource
 
                 ImageColumn::make('cover_image')
                     ->label('Cover')
-                    ->disk('public')
+                    ->disk('api_public')
                     ->visibility('public'),
 
                 TextColumn::make('title')

@@ -130,7 +130,7 @@ class ServiceController extends Controller
             'icon' => $service->icon,
 
             'cover_image' => $service->cover_image
-                ? Storage::disk('public')->url(
+                ? Storage::disk('api_public')->url(
                     $service->cover_image
                 )
                 : null,

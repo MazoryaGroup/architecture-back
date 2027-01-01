@@ -69,7 +69,7 @@ class ServiceResource extends Resource
                                     'image/png',
                                     'image/webp',
                                 ])
-                                ->disk('public')
+                                ->disk('api_public')
                                 ->directory('services/covers')
                                 ->visibility('public')
                                 ->preventFilePathTampering()
@@ -210,7 +210,7 @@ class ServiceResource extends Resource
 
                 ImageColumn::make('cover_image')
                     ->label('Cover')
-                    ->disk('public')
+                    ->disk('api_public')
                     ->visibility('public'),
 
                 TextColumn::make('title')
